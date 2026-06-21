@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState, useEffect } from "react";
 import { TopBar } from "@/components/topbar";
 import { Section } from "@/components/dashboard/section";
 import { useAuth } from "@/lib/auth";
@@ -22,9 +23,25 @@ export const Route = createFileRoute("/_authed/profile")({
   component: ProfilePage,
 });
 
+const API = "http://127.0.0.1:8000";
+
 function ProfilePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [reportStats, setReportStats] = useState({ total: 0, recent: [] as any[] });
+
+  useEffect(() => {
+    if (!user?.token) return;
+    fetch(`${API}/reports/my-reports`, {
+      headers: { Authorization: `Bearer ${user.token}` },
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        const reports = Array.isArray(data) ? data : [];
+        setReportStats({ total: reports.length, recent: reports.slice(0, 5) });
+      })
+      .catch(() => setReportStats({ total: 0, recent: [] }));
+  }, [user]);
 
   if (!user) return null;
 
@@ -41,10 +58,10 @@ function ProfilePage() {
   }[user.role];
 
   const stats = [
-    { label: "Reports Submitted", value: "24", icon: FileText },
-    { label: "Tasks Completed", value: "18", icon: CheckCircle2 },
-    { label: "Productivity", value: "92%", icon: TrendingUp },
-    { label: "Hours Logged", value: "186h", icon: Clock },
+    { label: "Reports Submitted", value: String(reportStats.total), icon: FileText },
+    { label: "Tasks Completed", value: "—", icon: CheckCircle2 },
+    { label: "Productivity", value: "—", icon: TrendingUp },
+    { label: "Hours Logged", value: "—", icon: Clock },
   ];
 
   return (
@@ -55,7 +72,6 @@ function ProfilePage() {
         {/* Profile Header Card */}
         <div className="glass rounded-2xl p-6">
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-            {/* Avatar */}
             <Avatar className="h-24 w-24 ring-4 ring-primary/20 shrink-0">
               <AvatarFallback
                 className="text-white text-2xl font-bold"
@@ -65,20 +81,16 @@ function ProfilePage() {
               </AvatarFallback>
             </Avatar>
 
-            {/* Info */}
             <div className="flex-1 text-center sm:text-left">
               <h2 className="text-2xl font-bold">{user.name}</h2>
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-2">
-                <Badge
-                  className={`capitalize border ${roleColor}`}
-                  variant="outline"
-                >
+                <Badge className={`capitalize border ${roleColor}`} variant="outline">
                   <Shield size={11} className="mr-1" />
                   {user.role}
                 </Badge>
                 <span className="flex items-center gap-1 text-sm text-muted-foreground">
                   <Building2 size={13} />
-                  {user.department}
+                  {user.department || "—"}
                 </span>
                 <span className="flex items-center gap-1 text-sm text-muted-foreground">
                   <Mail size={13} />
@@ -87,11 +99,10 @@ function ProfilePage() {
               </div>
               <div className="flex items-center justify-center sm:justify-start gap-1 mt-2 text-xs text-muted-foreground">
                 <Calendar size={12} />
-                Member since January 2024
+                Member since —
               </div>
             </div>
 
-            {/* Edit Button */}
             <Button
               variant="outline"
               onClick={() => navigate({ to: "/settings" })}
@@ -127,25 +138,23 @@ function ProfilePage() {
           ))}
         </div>
 
-        {/* Activity */}
+        {/* Activity + Account */}
         <div className="grid gap-6 lg:grid-cols-2">
-          <Section title="Recent Activity" description="Your latest actions">
+          <Section title="Recent Activity" description="Your latest submissions">
             <div className="space-y-3">
-              {[
-                { action: "Submitted daily report", time: "Today 9:42 AM", color: "bg-success" },
-                { action: "Completed task: Fix login bug", time: "Today 11:00 AM", color: "bg-primary" },
-                { action: "Replied to manager feedback", time: "Yesterday 3:30 PM", color: "bg-accent" },
-                { action: "Added new task: API docs", time: "Yesterday 10:00 AM", color: "bg-warning" },
-                { action: "Submitted weekly summary", time: "Mon 9:00 AM", color: "bg-success" },
-              ].map((a, i) => (
-                <div key={i} className="flex items-center gap-3 rounded-xl bg-background/40 p-3 border border-border/60">
-                  <span className={`h-2 w-2 rounded-full shrink-0 ${a.color}`} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{a.action}</p>
-                    <p className="text-xs text-muted-foreground">{a.time}</p>
+              {reportStats.recent.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No recent activity.</p>
+              ) : (
+                reportStats.recent.map((r: any, i: number) => (
+                  <div key={i} className="flex items-center gap-3 rounded-xl bg-background/40 p-3 border border-border/60">
+                    <span className="h-2 w-2 rounded-full shrink-0 bg-success" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">Submitted daily report</p>
+                      <p className="text-xs text-muted-foreground">{r.date}</p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </Section>
 
@@ -154,9 +163,8 @@ function ProfilePage() {
               {[
                 { label: "Full Name", value: user.name },
                 { label: "Email", value: user.email },
-                { label: "Department", value: user.department },
+                { label: "Department", value: user.department || "—" },
                 { label: "Role", value: user.role },
-                { label: "Member Since", value: "January 2024" },
                 { label: "Last Login", value: "Today" },
               ].map((item) => (
                 <div
@@ -170,6 +178,7 @@ function ProfilePage() {
             </div>
           </Section>
         </div>
+
       </div>
     </>
   );

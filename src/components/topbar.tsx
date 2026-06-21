@@ -15,13 +15,6 @@ interface Notification {
   type: "task" | "report" | "feedback" | "reminder";
 }
 
-const initialNotifications: Notification[] = [
-  { id: "N-001", title: "New task assigned", message: "Jordan Lee assigned you 'Complete API documentation'", time: "2 min ago", read: false, type: "task" },
-  { id: "N-002", title: "Feedback received", message: "You have new feedback on your daily report", time: "1 hr ago", read: false, type: "feedback" },
-  { id: "N-003", title: "Report reminder", message: "Don't forget to submit today's daily report", time: "3 hr ago", read: false, type: "reminder" },
-  { id: "N-004", title: "Task due today", message: "Task 'Review pull request #42' is due today", time: "5 hr ago", read: true, type: "task" },
-  { id: "N-005", title: "Manager replied", message: "Jordan Lee replied to your feedback comment", time: "Yesterday", read: true, type: "feedback" },
-];
 
 const typeIcon: Record<string, string> = {
   task: "📋",
@@ -32,7 +25,21 @@ const typeIcon: Record<string, string> = {
 
 export function TopBar({ title }: { title: string }) {
   const { user } = useAuth();
-  const [notifications, setNotifications] = useState<Notification[]>(initialNotifications);
+  const todaySubmitted = !!localStorage.getItem("today-report");
+const [notifications, setNotifications] = useState<Notification[]>(
+  todaySubmitted
+    ? []
+    : [
+        {
+          id: "N-001",
+          title: "Report reminder",
+          message: "Don't forget to submit today's daily report",
+          time: "Just now",
+          read: false,
+          type: "reminder",
+        },
+      ]
+);
   const [open, setOpen] = useState(false);
 
   const unreadCount = notifications.filter((n) => !n.read).length;

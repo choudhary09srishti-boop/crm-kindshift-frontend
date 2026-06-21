@@ -7,8 +7,8 @@ export interface User {
   name: string;
   email: string;
   role: Role;
-  avatar?: string;
   department: string;
+  token: string;
 }
 
 interface AuthCtx {
@@ -16,17 +16,11 @@ interface AuthCtx {
   isAuthenticated: boolean;
   login: (email: string, password: string, role: Role) => Promise<void>;
   logout: () => void;
-  switchRole: (role: Role) => void;
 }
 
 const Ctx = createContext<AuthCtx | null>(null);
 const KEY = "crm-user";
-
-const NAMES: Record<Role, string> = {
-  employee: "Alex Morgan",
-  manager: "Jordan Lee",
-  admin: "Taylor Quinn",
-};
+const API = "http://127.0.0.1:8000";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -34,7 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      try { setUser(JSON.parse(raw)); } catch { /* noop */ }
+      try { setUser(JSON.parse(raw)); } catch { }
     }
   }, []);
 
@@ -44,22 +38,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(u);
   };
 
-  const login = async (email: string, _password: string, role: Role) => {
-    await new Promise((r) => setTimeout(r, 500));
+  const login = async (email: string, password: string, _role: Role) => {
+    const res = await fetch(`${API}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!res.ok) throw new Error("Invalid credentials");
+    const data = await res.json();
     persist({
       id: crypto.randomUUID(),
-      name: NAMES[role],
-      email: email || `${role}@acme.io`,
-      role,
-      department: role === "admin" ? "Operations" : role === "manager" ? "Sales" : "Engineering",
+      name: data.name,
+      email,
+      role: data.role,
+      department: "",
+      token: data.token,
     });
   };
 
   const logout = () => persist(null);
-  const switchRole = (role: Role) => user && persist({ ...user, role, name: NAMES[role] });
 
   return (
-    <Ctx.Provider value={{ user, isAuthenticated: !!user, login, logout, switchRole }}>
+    <Ctx.Provider value={{ user, isAuthenticated: !!user, login, logout }}>
       {children}
     </Ctx.Provider>
   );
